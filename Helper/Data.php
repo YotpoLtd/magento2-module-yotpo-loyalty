@@ -442,15 +442,8 @@ class Data extends AbstractHelper
     public function getStoreIdsBySwellApiKey($swellApiKey = null, $withDefault = false, $returnFirstId = false, $skipDisabled = true)
     {
         $return = [];
-        $swellApiKey = ($swellApiKey === null) ? $this->getRequest()->getParam("shared_secret") : (string)$swellApiKey;
-        $stores = $this->getStoreManager()->getStores($withDefault);
-        foreach ($stores as $key => $store) {
-            if (
-                $this->isEnabled(\Magento\Store\Model\ScopeInterface::SCOPE_STORE, $store->getId()) &&
-                $swellApiKey === $this->getSwellApiKey(\Magento\Store\Model\ScopeInterface::SCOPE_STORE, $store->getId())
-            ) {
-                $return[] = $store->getId();
-            }
+        foreach ($this->getStoresBySwellApiKey($swellApiKey, $withDefault) as $store) {
+            $return[] = $store->getId();
         }
         return $return;
     }
@@ -463,17 +456,42 @@ class Data extends AbstractHelper
     public function getWebsiteIdsBySwellApiKey($swellApiKey = null, $withDefault = false)
     {
         $return = [];
-        $swellApiKey = ($swellApiKey === null) ? $this->getRequest()->getParam("shared_secret") : (string)$swellApiKey;
-        $stores = $this->getStoreManager()->getStores($withDefault);
-        foreach ($stores as $key => $store) {
-            if (
-                $this->isEnabled(\Magento\Store\Model\ScopeInterface::SCOPE_STORE, $store->getId()) &&
-                $swellApiKey === $this->getSwellApiKey(\Magento\Store\Model\ScopeInterface::SCOPE_STORE, $store->getId())
-            ) {
-                $return["_" . $store->getWebsiteId()] = $store->getWebsiteId();
-            }
+        foreach ($this->getStoresBySwellApiKey($swellApiKey, $withDefault) as $store) {
+            $return["_" . $store->getWebsiteId()] = $store->getWebsiteId();
         }
         return array_values($return);
+    }
+
+    /**
+     * Enabled store views whose configured Swell API key equals the given key (or the shared_secret request param).
+     *
+     * A missing, empty or non-scalar key, or a store view without a key, never matches.
+     *
+     * @param mixed $swellApiKey
+     * @param bool $withDefault
+     * @return \Magento\Store\Api\Data\StoreInterface[]
+     */
+    private function getStoresBySwellApiKey($swellApiKey, $withDefault)
+    {
+        if ($swellApiKey === null) {
+            $swellApiKey = $this->getRequest()->getParam("shared_secret");
+        }
+        if (!is_scalar($swellApiKey) || (string)$swellApiKey === "") {
+            return [];
+        }
+        $swellApiKey = (string)$swellApiKey;
+        $scope = \Magento\Store\Model\ScopeInterface::SCOPE_STORE;
+        $return = [];
+        foreach ($this->getStoreManager()->getStores($withDefault) as $store) {
+            if (!$this->isEnabled($scope, $store->getId())) {
+                continue;
+            }
+            $configuredKey = (string)$this->getSwellApiKey($scope, $store->getId());
+            if ($configuredKey !== "" && hash_equals($configuredKey, $swellApiKey)) {
+                $return[] = $store;
+            }
+        }
+        return $return;
     }
 
     public function getEnabledStoreIds($withDefault = false)
