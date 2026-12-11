@@ -26,6 +26,8 @@ class Data extends AbstractHelper
     public const XML_PATH_DEBUG_MODE_ENABLED = "yotpo_loyalty/general_settings/debug_mode_active";
     public const XML_PATH_SWELL_GUID = "yotpo_loyalty/general_settings/swell_guid";
     public const XML_PATH_SWELL_API_KEY = "yotpo_loyalty/general_settings/swell_api_key";
+    public const SWELL_SHARED_SECRET_HEADER = "X-Yotpo-Shared-Secret";
+    public const SWELL_SHARED_SECRET_PARAM = "shared_secret";
     private const LOG_SECRET_KEYS = ['api_key', 'shared_secret'];
     //= Sync Settings
     public const XML_PATH_SWELL_SYNC_LIMIT = "yotpo_loyalty/sync_settings/swell_sync_limit";
@@ -464,7 +466,23 @@ class Data extends AbstractHelper
     }
 
     /**
-     * Enabled store views whose configured Swell API key equals the given key (or the shared_secret request param).
+     * Shared secret of the current Swell API request: the X-Yotpo-Shared-Secret header,
+     * or the shared_secret param when the header is missing or empty.
+     *
+     * @return mixed
+     */
+    public function getSwellSharedSecret()
+    {
+        $request = $this->getRequest();
+        $header = $request->getHeader(self::SWELL_SHARED_SECRET_HEADER);
+        if (is_string($header) && $header !== "") {
+            return $header;
+        }
+        return $request->getParam(self::SWELL_SHARED_SECRET_PARAM);
+    }
+
+    /**
+     * Enabled store views whose configured Swell API key equals the given key (or the request's shared secret).
      *
      * A missing, empty or non-scalar key, or a store view without a key, never matches.
      *
@@ -475,7 +493,7 @@ class Data extends AbstractHelper
     private function getStoresBySwellApiKey($swellApiKey, $withDefault)
     {
         if ($swellApiKey === null) {
-            $swellApiKey = $this->getRequest()->getParam("shared_secret");
+            $swellApiKey = $this->getSwellSharedSecret();
         }
         if (!is_scalar($swellApiKey) || (string)$swellApiKey === "") {
             return [];
