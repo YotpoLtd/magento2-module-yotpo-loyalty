@@ -26,6 +26,7 @@ class Data extends AbstractHelper
     public const XML_PATH_DEBUG_MODE_ENABLED = "yotpo_loyalty/general_settings/debug_mode_active";
     public const XML_PATH_SWELL_GUID = "yotpo_loyalty/general_settings/swell_guid";
     public const XML_PATH_SWELL_API_KEY = "yotpo_loyalty/general_settings/swell_api_key";
+    private const LOG_SECRET_KEYS = ['api_key', 'shared_secret'];
     //= Sync Settings
     public const XML_PATH_SWELL_SYNC_LIMIT = "yotpo_loyalty/sync_settings/swell_sync_limit";
     public const XML_PATH_SWELL_SYNC_MAX_TRYOUTS = "yotpo_loyalty/sync_settings/swell_sync_max_tryouts";
@@ -558,6 +559,7 @@ class Data extends AbstractHelper
     public function log($message, $type = "debug", $data = [], $prefix = '[Yotpo_Loyalty Log] ')
     {
         if ($type !== 'debug' || $this->isDebugMode()) {
+            $data = $this->maskSecrets($data);
             switch ($type) {
                 case 'error':
                     $this->_logger->error($prefix . json_encode($message), $data);
@@ -573,6 +575,27 @@ class Data extends AbstractHelper
             $this->_yotpoLogger->info($prefix . json_encode($message), $data);
         }
         return $this;
+    }
+
+    /**
+     * Copy of log data with secret values masked. The caller's arrays and objects are not changed.
+     *
+     * @param mixed $data
+     * @return mixed
+     */
+    private function maskSecrets($data)
+    {
+        if ($data instanceof \stdClass) {
+            return (object)$this->maskSecrets((array)$data);
+        }
+        if (!is_array($data)) {
+            return $data;
+        }
+        foreach ($data as $key => $value) {
+            $isSecret = in_array(strtolower((string)$key), self::LOG_SECRET_KEYS, true);
+            $data[$key] = $isSecret ? '***' : $this->maskSecrets($value);
+        }
+        return $data;
     }
 
     /**
