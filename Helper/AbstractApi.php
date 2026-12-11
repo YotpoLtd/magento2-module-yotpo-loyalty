@@ -74,7 +74,7 @@ abstract class AbstractApi extends \Magento\Framework\App\Helper\AbstractHelper
      */
     protected function sendSwellRequest(string $apiEndpointPath, $params, string $method = "POST", string $contentType = 'application/json')
     {
-        $this->_yotpoHelper->log("[Yotpo - AbstractApi::sendSwellRequest() - request]", "info", ["url" => $this->getSwellApiUrl() . $apiEndpointPath, "params" => $params, "method" => $method, "contentType" => $contentType]);
+        $this->_yotpoHelper->log("[Yotpo - AbstractApi::sendSwellRequest() - request]", "debug", ["url" => $this->getSwellApiUrl() . $apiEndpointPath, "params" => $params, "method" => $method, "contentType" => $contentType]);
 
         $this->_status = $this->_headers = $this->_body = null;
         $this->_curl->setHeaders([
@@ -85,7 +85,7 @@ abstract class AbstractApi extends \Magento\Framework\App\Helper\AbstractHelper
             $params
         );
 
-        $this->_yotpoHelper->log("[Yotpo - AbstractApi::sendSwellRequest() - response]", "info", $this->prepareCurlResponseData());
+        $this->_yotpoHelper->log("[Yotpo - AbstractApi::sendSwellRequest() - response]", "debug", $this->prepareCurlResponseData());
 
         return $this;
     }
