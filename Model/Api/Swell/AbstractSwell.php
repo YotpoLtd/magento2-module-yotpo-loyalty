@@ -42,7 +42,7 @@ class AbstractSwell
      */
     protected function isAuthorized()
     {
-        if (($this->_storesId = $this->_yotpoHelper->getStoreIdBySwellApiKey($this->_yotpoHelper->getRequest()->getParam("shared_secret")))) {
+        if (($this->_storesId = $this->_yotpoHelper->getStoreIdBySwellApiKey($this->_yotpoHelper->getSwellSharedSecret()))) {
             $this->_appEmulationHelper->emulateFrontendArea($this->_storesId);
             return true;
         }

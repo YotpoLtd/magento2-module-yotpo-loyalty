@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Yotpo\Loyalty\Helper\Data;
 
 /**
- * Store view lookup by Swell API key (the shared_secret check of the Swell REST API).
+ * Store view lookup by Swell API key (the shared secret check of the Swell REST API).
  */
 class DataTest extends TestCase
 {
@@ -29,6 +29,11 @@ class DataTest extends TestCase
     private $sharedSecret;
 
     /**
+     * @var string|false value of the X-Yotpo-Shared-Secret header, false when it is not sent
+     */
+    private $sharedSecretHeader = false;
+
+    /**
      * @var Data
      */
     private $helper;
@@ -45,6 +50,9 @@ class DataTest extends TestCase
         $request = $this->createMock(Request::class);
         $request->method('getParam')->willReturnCallback(function ($name) {
             return $name === 'shared_secret' ? $this->sharedSecret : null;
+        });
+        $request->method('getHeader')->willReturnCallback(function ($name) {
+            return $name === 'X-Yotpo-Shared-Secret' ? $this->sharedSecretHeader : false;
         });
 
         $this->helper = $this->getMockBuilder(Data::class)
@@ -91,6 +99,43 @@ class DataTest extends TestCase
         ];
     }
 
+    /**
+     * Same lookup as AbstractSwell::isAuthorized(), with the secret sent as a header, a param or both.
+     *
+     * @dataProvider headerAndParamProvider
+     * @param string|false $header
+     * @param mixed $param
+     * @param int|false $expectedStoreId
+     */
+    public function testHeaderIsReadBeforeParam($header, $param, $expectedStoreId): void
+    {
+        $this->sharedSecretHeader = $header;
+        $this->sharedSecret = $param;
+        $this->assertSame($expectedStoreId, $this->withWarningsAsErrors(function () {
+            return $this->helper->getStoreIdBySwellApiKey($this->helper->getSwellSharedSecret());
+        }));
+        $this->assertSame($expectedStoreId === false ? [] : [$expectedStoreId], $this->helper->getStoreIdsBySwellApiKey());
+    }
+
+    /**
+     * @return array
+     */
+    public static function headerAndParamProvider(): array
+    {
+        return [
+            'valid header, no param' => ['key-A', null, 1],
+            'valid header, wrong param' => ['key-A', 'wrong', 1],
+            'wrong header, valid param' => ['wrong', 'key-A', false],
+            'empty header falls back to valid param' => ['', 'key-A', 1],
+            'no header, valid param' => [false, 'key-A', 1],
+            'no header, no param' => [false, null, false],
+            'empty header, empty param' => ['', '', false],
+            'empty header, array param' => ['', ['key-A'], false],
+            'key of a store view with the module disabled' => ['key-C', null, false],
+            'header of a store view whose key cannot be decrypted' => ['', null, false],
+        ];
+    }
+
     public function testStoreIdsFallBackToRequestParam(): void
     {
         $this->sharedSecret = null;
@@ -106,6 +151,10 @@ class DataTest extends TestCase
         $this->assertSame([], $this->helper->getWebsiteIdsBySwellApiKey());
 
         $this->sharedSecret = 'key-A';
+        $this->assertSame([1], $this->helper->getWebsiteIdsBySwellApiKey());
+
+        $this->sharedSecret = null;
+        $this->sharedSecretHeader = 'key-A';
         $this->assertSame([1], $this->helper->getWebsiteIdsBySwellApiKey());
     }
 
